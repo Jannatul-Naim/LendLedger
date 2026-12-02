@@ -1,0 +1,21 @@
+# ----- Java / Maven -----
+lendledger-backend/target/
+lendledger-backend/uploads/
+*.class
+*.log
+
+# ----- Node / Vite -----
+lendledger-frontend/node_modules/
+lendledger-frontend/dist/
+lendledger-frontend/.env
+
+# ----- Python (Update 3) -----
+lendledger-fastapi/.venv/
+__pycache__/
+
+# ----- IDEs / OS -----
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,97 @@
+/* Small additions on top of Bootstrap 5 */
+
+body {
+  background-color: #f4f6fb;
+}
+
+/* ----- Layout: fixed sidebar on screens >= 768px ----- */
+.app-sidebar {
+  width: 240px;
+  min-height: 100vh;
+  position: sticky;
+  top: 0;
+}
+
+.app-sidebar .nav-link {
+  color: rgba(255, 255, 255, 0.75);
+  border-radius: 0.5rem;
+}
+
+.app-sidebar .nav-link:hover,
+.app-sidebar .nav-link.active {
+  color: #fff;
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+.app-main {
+  min-width: 0; /* lets wide tables shrink instead of overflowing */
+}
+
+/* ----- Mobile top menu ----- */
+.mobile-menu .nav-link {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.mobile-menu .nav-link.active {
+  color: #fff;
+  font-weight: 600;
+}
+
+/* ----- Auth pages ----- */
+.auth-wrapper {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #0d6efd 0%, #6610f2 100%);
+}
+
+.auth-card {
+  max-width: 440px;
+  width: 100%;
+}
+
+/* ----- Records list ----- */
+.tx-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 1.2rem;
+}
+
+.list-group-item-action {
+  cursor: pointer;
+}
+
+.avatar {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.avatar-placeholder {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.5rem;
+  background-color: #e9ecef;
+  color: #6c757d;
+}
+
+.item-photo {
+  max-height: 260px;
+  object-fit: contain;
+}
+
+/* Modal backdrop when we render Bootstrap modals with React state */
+.modal-backdrop-custom {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 1040;
+}

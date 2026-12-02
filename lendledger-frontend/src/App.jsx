@@ -1,0 +1,44 @@
+// All page routes of the app.
+// Public pages (login/register) are wrapped in GuestRoute,
+// everything else needs a logged-in user (ProtectedRoute) and uses the sidebar Layout.
+import { Navigate, Route, Routes } from 'react-router-dom';
+import ProtectedRoute from './components/ProtectedRoute';
+import GuestRoute from './components/GuestRoute';
+import Layout from './components/layout/Layout';
+import LoginPage from './pages/LoginPage';
+import RegisterPage from './pages/RegisterPage';
+import HomePage from './pages/HomePage';
+import ContactsPage from './pages/ContactsPage';
+import ContactDetailPage from './pages/ContactDetailPage';
+import TransactionsPage from './pages/TransactionsPage';
+import AddMoneyPage from './pages/AddMoneyPage';
+import AddItemPage from './pages/AddItemPage';
+import TransactionDetailPage from './pages/TransactionDetailPage';
+import ProfilePage from './pages/ProfilePage';
+import NotFoundPage from './pages/NotFoundPage';
+
+export default function App() {
+  return (
+    <Routes>
+      <Route element={<GuestRoute />}>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+      </Route>
+
+      <Route element={<ProtectedRoute />}>
+        <Route element={<Layout />}>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/contacts" element={<ContactsPage />} />
+          <Route path="/contacts/:id" element={<ContactDetailPage />} />
+          <Route path="/transactions" element={<TransactionsPage />} />
+          <Route path="/transactions/new/money" element={<AddMoneyPage />} />
+          <Route path="/transactions/new/item" element={<AddItemPage />} />
+          <Route path="/transactions/:id" element={<TransactionDetailPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/home" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+      </Route>
+    </Routes>
+  );
+}

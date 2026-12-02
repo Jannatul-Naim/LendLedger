@@ -1,0 +1,86 @@
+-- =====================================================================
+--  LendLedger - sample data (Update 1)
+--
+--  Run AFTER schema.sql:   mysql -u root -p lendledger < database/sample-data.sql
+--  WARNING: this script first EMPTIES all LendLedger tables.
+--
+--  Login accounts:
+--    admin@lendledger.com / admin123     (ADMIN)
+--    rahim@example.com    / password123  (USER - has most of the sample records)
+--    karim@example.com    / password123  (USER)
+--    nusrat@example.com   / password123  (USER)
+--
+--  Dates are relative to today (CURDATE()), so "overdue" stays overdue
+--  no matter when you run the script.
+-- =====================================================================
+
+USE lendledger;
+
+SET FOREIGN_KEY_CHECKS = 0;
+TRUNCATE TABLE item_transactions;
+TRUNCATE TABLE money_transactions;
+TRUNCATE TABLE transactions;
+TRUNCATE TABLE contacts;
+TRUNCATE TABLE users;
+SET FOREIGN_KEY_CHECKS = 1;
+
+-- ---------------------------------------------------------------------
+-- Users  (passwords are BCrypt hashes)
+-- ---------------------------------------------------------------------
+INSERT INTO users (id, created_at, updated_at, full_name, email, phone, password, role, profile_photo_url) VALUES
+(1, NOW(), NOW(), 'System Admin', 'admin@lendledger.com', NULL,
+    '$2a$10$zSsgIF0QSyXzdq4iSpD3RO2J9eJPxbtpXO8BjF00x9Vwkxw0/5mYq', 'ADMIN', NULL),
+(2, NOW(), NOW(), 'Rahim Uddin', 'rahim@example.com', '01711000001',
+    '$2a$10$0/KAg61YtzToEZajF9Gece2trxT6qZ7CCM5LqSIv19BsEWE.iCnf2', 'USER', NULL),
+(3, NOW(), NOW(), 'Karim Hossain', 'karim@example.com', '01711000002',
+    '$2a$10$0/KAg61YtzToEZajF9Gece2trxT6qZ7CCM5LqSIv19BsEWE.iCnf2', 'USER', NULL),
+(4, NOW(), NOW(), 'Nusrat Jahan', 'nusrat@example.com', '01711000003',
+    '$2a$10$0/KAg61YtzToEZajF9Gece2trxT6qZ7CCM5LqSIv19BsEWE.iCnf2', 'USER', NULL);
+
+-- ---------------------------------------------------------------------
+-- Contacts
+-- Rahim's address book: Karim (registered -> linked), Sadia and Tanvir (not registered)
+-- Karim's address book: Rahim (linked)
+-- ---------------------------------------------------------------------
+INSERT INTO contacts (id, created_at, updated_at, owner_id, name, phone, email, note, linked_user_id) VALUES
+(1, NOW(), NOW(), 2, 'Karim Hossain', '01711000002', 'karim@example.com', 'University friend', 3),
+(2, NOW(), NOW(), 2, 'Sadia Akter',   '01811000004', 'sadia@example.com', 'Neighbour',         NULL),
+(3, NOW(), NOW(), 2, 'Tanvir Ahmed',  '01911000005', NULL,                'Office colleague',  NULL),
+(4, NOW(), NOW(), 3, 'Rahim Uddin',   '01711000001', 'rahim@example.com', NULL,                2);
+
+-- ---------------------------------------------------------------------
+-- Transactions (parent rows) - JOINED inheritance:
+-- every row here has ONE matching row in money_transactions OR item_transactions.
+-- ---------------------------------------------------------------------
+INSERT INTO transactions (id, tx_type, created_at, updated_at, owner_id, contact_id, direction, status,
+                          transaction_date, due_date, note) VALUES
+-- Rahim's money records
+(1, 'MONEY', NOW(), NOW(), 2, 2, 'LEND',   'ACTIVE',               CURDATE() - INTERVAL 10 DAY, CURDATE() + INTERVAL 20 DAY, 'For her sister''s admission fee'),
+(2, 'MONEY', NOW(), NOW(), 2, 3, 'BORROW', 'PARTIALLY_PAID',       CURDATE() - INTERVAL 40 DAY, CURDATE() + INTERVAL 5 DAY,  'Lunch money for the month'),
+(3, 'MONEY', NOW(), NOW(), 2, 1, 'LEND',   'PENDING_CONFIRMATION', CURDATE() - INTERVAL 2 DAY,  CURDATE() + INTERVAL 30 DAY, 'Waiting for Karim to confirm'),
+(4, 'MONEY', NOW(), NOW(), 2, 2, 'LEND',   'OVERDUE',              CURDATE() - INTERVAL 60 DAY, CURDATE() - INTERVAL 15 DAY, 'Mobile recharge loan'),
+(5, 'MONEY', NOW(), NOW(), 2, 3, 'LEND',   'SETTLED',              CURDATE() - INTERVAL 90 DAY, CURDATE() - INTERVAL 60 DAY, 'Paid back in full'),
+-- Rahim's item records
+(6, 'ITEM',  NOW(), NOW(), 2, 2, 'LEND',   'ACTIVE',               CURDATE() - INTERVAL 5 DAY,  CURDATE() + INTERVAL 9 DAY,  'For her trip to Sylhet'),
+(7, 'ITEM',  NOW(), NOW(), 2, 3, 'BORROW', 'SETTLED',              CURDATE() - INTERVAL 30 DAY, CURDATE() - INTERVAL 10 DAY, NULL),
+(8, 'ITEM',  NOW(), NOW(), 2, 1, 'BORROW', 'PENDING_CONFIRMATION', CURDATE() - INTERVAL 1 DAY,  CURDATE() + INTERVAL 14 DAY, 'Needed for the AOOP project'),
+-- Karim's own record (Rahim cannot see this one)
+(9, 'MONEY', NOW(), NOW(), 3, 4, 'BORROW', 'ACTIVE',               CURDATE() - INTERVAL 3 DAY,  NULL,                        'Karim''s private record');
+
+INSERT INTO money_transactions (id, amount, paid_amount) VALUES
+(1, 5000.00,    0.00),
+(2, 1200.00,  500.00),
+(3, 2000.00,    0.00),
+(4,  800.00,    0.00),
+(5, 1500.00, 1500.00),
+(9,  300.00,    0.00);
+
+INSERT INTO item_transactions (id, item_name, description, photo_url, condition_given, condition_returned, returned_date) VALUES
+(6, 'Canon EOS 200D Camera', 'With 18-55mm lens and charger', NULL, 'GOOD', NULL,   NULL),
+(7, 'Java: How to Program',  'Deitel, 11th edition',          NULL, 'FAIR', 'FAIR', CURDATE() - INTERVAL 12 DAY),
+(8, 'Arduino Uno Kit',       'Board, sensors and jumper wires', NULL, 'NEW', NULL,   NULL);
+
+-- Make sure new rows get ids after the sample ids
+ALTER TABLE users AUTO_INCREMENT = 100;
+ALTER TABLE contacts AUTO_INCREMENT = 100;
+ALTER TABLE transactions AUTO_INCREMENT = 100;
