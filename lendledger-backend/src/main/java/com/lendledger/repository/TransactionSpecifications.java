@@ -34,6 +34,14 @@ public final class TransactionSpecifications {
         return (root, query, cb) -> cb.equal(root.get("owner").get("id"), ownerId);
     }
 
+    /**
+     * Records that OTHER users created where I am the counterparty
+     * (their contact is linked to my account) - the "Shared with me" list.
+     */
+    public static Specification<Transaction> sharedWith(Long userId) {
+        return (root, query, cb) -> cb.equal(root.get("contact").get("linkedUser").get("id"), userId);
+    }
+
     /** MONEY or ITEM - checks the real subclass of the row. */
     public static Specification<Transaction> hasType(TransactionType type) {
         if (type == null) return null;
@@ -70,11 +78,25 @@ public final class TransactionSpecifications {
     }
 
     /**
-     * Free-text search in the note, the contact name and the item name.
+     * Free-text search in the note, the contact name and the item name (the owner's own lists).
+     */
+    public static Specification<Transaction> matchesText(String text) {
+        return matchesTextIn(text, "contact", "name");
+    }
+
+    /**
+     * Free-text search for the "Shared with me" list: note, item name and the OWNER's name
+     * (the contact name there is just the viewer's own name in someone else's book).
+     */
+    public static Specification<Transaction> matchesTextShared(String text) {
+        return matchesTextIn(text, "owner", "fullName");
+    }
+
+    /**
      * The item name lives in the subclass table, so we use a sub-query:
      * "... OR t.id IN (select i.id from ItemTransaction i where i.itemName like ...)".
      */
-    public static Specification<Transaction> matchesText(String text) {
+    private static Specification<Transaction> matchesTextIn(String text, String personPath, String nameField) {
         if (text == null || text.isBlank()) return null;
         String pattern = "%" + text.trim().toLowerCase() + "%";
         return (root, query, cb) -> {
@@ -84,7 +106,7 @@ public final class TransactionSpecifications {
 
             return cb.or(
                     cb.like(cb.lower(root.get("note")), pattern),
-                    cb.like(cb.lower(root.get("contact").get("name")), pattern),
+                    cb.like(cb.lower(root.get(personPath).get(nameField)), pattern),
                     root.get("id").in(items)
             );
         };

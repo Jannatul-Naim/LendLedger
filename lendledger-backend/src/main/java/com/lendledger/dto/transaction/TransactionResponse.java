@@ -5,6 +5,7 @@ import com.lendledger.enums.ItemCondition;
 import com.lendledger.enums.TransactionDirection;
 import com.lendledger.enums.TransactionStatus;
 import com.lendledger.enums.TransactionType;
+import com.lendledger.enums.ViewerRole;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -16,6 +17,9 @@ import java.time.LocalDateTime;
  * polymorphic methods of each entity.
  * <p>
  * Exactly one of {@code money} / {@code item} is filled (the other is left out of the JSON).
+ * <p>
+ * {@code direction} is always written from the OWNER's point of view. When
+ * {@code viewerRole} is COUNTERPARTY, the frontend flips it ("Rahim lent" = "I borrowed").
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record TransactionResponse(
@@ -27,8 +31,14 @@ public record TransactionResponse(
         boolean settled,
         boolean editable,
         boolean pastDue,
+        ViewerRole viewerRole,
+        Long ownerId,
+        String ownerName,
         Long contactId,
         String contactName,
+        boolean contactLinked,
+        Long counterpartyId,          // user id of the linked contact (for "chat"), null if not linked
+        LocalDate lastReminderDate,
         LocalDate transactionDate,
         LocalDate dueDate,
         String note,

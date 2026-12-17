@@ -7,5 +7,13 @@ package com.lendledger.enums;
  */
 public enum TransactionDirection {
     LEND,
-    BORROW
+    BORROW;
+
+    /**
+     * The same record seen from the OTHER person's side:
+     * if the owner lent, the counterparty borrowed (and the other way round).
+     */
+    public TransactionDirection opposite() {
+        return this == LEND ? BORROW : LEND;
+    }
 }

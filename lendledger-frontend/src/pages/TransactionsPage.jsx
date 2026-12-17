@@ -1,9 +1,13 @@
 // All records with tabs (Lent / Borrowed), filters, sorting and pagination.
 // Filters are kept in the URL (?direction=LEND&status=ACTIVE&page=0 ...), so the browser's
 // Back button and shared links keep the same view.
+//
+// Update 2: the same page also shows "Shared with me" (<TransactionsPage shared />):
+// records other people created with me as their linked contact. The tabs still mean
+// "I lent" / "I borrowed" - the backend flips the direction for me.
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { getTransactions } from '../api/transactionApi';
+import { getSharedTransactions, getTransactions } from '../api/transactionApi';
 import ContactSelect from '../components/ContactSelect';
 import ErrorAlert from '../components/ErrorAlert';
 import Loading from '../components/Loading';
@@ -25,7 +29,7 @@ const DEFAULTS = {
   page: '0',
 };
 
-export default function TransactionsPage() {
+export default function TransactionsPage({ shared = false }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -39,11 +43,12 @@ export default function TransactionsPage() {
   useEffect(() => {
     setLoading(true);
     setError('');
-    getTransactions({ ...filters, page: Number(filters.page), size: Number(filters.size) })
+    const load = shared ? getSharedTransactions : getTransactions;
+    load({ ...filters, page: Number(filters.page), size: Number(filters.size) })
       .then(setData)
       .catch((err) => setError(getErrorMessage(err)))
       .finally(() => setLoading(false));
-  }, [queryKey]); // re-run only when the URL query changes
+  }, [queryKey, shared]); // re-run only when the URL query (or the page mode) changes
 
   /** Change one or more filters. Any filter change jumps back to the first page. */
   const updateFilters = (changes, resetPage = true) => {
@@ -62,18 +67,31 @@ export default function TransactionsPage() {
 
   const activeFilterCount = ['type', 'status', 'contactId', 'from', 'to', 'q'].filter((k) => filters[k]).length;
 
+  const emptyText = shared
+    ? `Nobody has shared a record where you ${filters.direction === 'LEND' ? 'lent' : 'borrowed'} with these filters.`
+    : `No ${DIRECTIONS[filters.direction]?.label.toLowerCase() || ''} records match these filters.`;
+
   return (
     <>
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <h1 className="h3 mb-0">Transactions</h1>
-        <div className="d-flex gap-2">
-          <Link to="/transactions/new/money" className="btn btn-success">
-            <i className="bi bi-plus-lg me-1" />Money
-          </Link>
-          <Link to="/transactions/new/item" className="btn btn-warning">
-            <i className="bi bi-plus-lg me-1" />Item
-          </Link>
+        <div>
+          <h1 className="h3 mb-0">{shared ? 'Shared with me' : 'Transactions'}</h1>
+          {shared && (
+            <div className="small text-muted">
+              Records your contacts created about you. Confirm the pending ones so both of you see the same numbers.
+            </div>
+          )}
         </div>
+        {!shared && (
+          <div className="d-flex gap-2">
+            <Link to="/transactions/new/money" className="btn btn-success">
+              <i className="bi bi-plus-lg me-1" />Money
+            </Link>
+            <Link to="/transactions/new/item" className="btn btn-warning">
+              <i className="bi bi-plus-lg me-1" />Item
+            </Link>
+          </div>
+        )}
       </div>
 
       {/* ---------- Tabs: Lent / Borrowed ---------- */}
@@ -86,7 +104,7 @@ export default function TransactionsPage() {
               onClick={() => updateFilters({ direction: key })}
             >
               <i className={`bi ${info.icon} text-${info.color} me-1`} />
-              {info.label}
+              {shared ? info.verb : info.label}
             </button>
           </li>
         ))}
@@ -101,7 +119,7 @@ export default function TransactionsPage() {
             name="q"
             key={filters.q /* re-create the input when the filter is cleared */}
             className="form-control"
-            placeholder="Search note, contact or item"
+            placeholder={shared ? 'Search note, person or item' : 'Search note, contact or item'}
             defaultValue={filters.q}
             onKeyDown={(e) => e.key === 'Enter' && updateFilters({ q: e.target.value.trim() })}
             onBlur={(e) => e.target.value.trim() !== filters.q && updateFilters({ q: e.target.value.trim() })}
@@ -135,10 +153,12 @@ export default function TransactionsPage() {
                 {Object.entries(STATUSES).map(([key, s]) => <option key={key} value={key}>{s.label}</option>)}
               </select>
             </div>
-            <div className="col-12 col-md-4 col-lg-3">
-              <label className="form-label small" htmlFor="f-contact">Contact</label>
-              <ContactSelect id="f-contact" name="contactId" value={filters.contactId} onChange={handleInput} placeholder="All contacts" />
-            </div>
+            {!shared && (
+              <div className="col-12 col-md-4 col-lg-3">
+                <label className="form-label small" htmlFor="f-contact">Contact</label>
+                <ContactSelect id="f-contact" name="contactId" value={filters.contactId} onChange={handleInput} placeholder="All contacts" />
+              </div>
+            )}
             <div className="col-6 col-md-4 col-lg-2">
               <label className="form-label small" htmlFor="f-from">From</label>
               <input id="f-from" type="date" name="from" className="form-control form-control-sm" value={filters.from} onChange={handleInput} />
@@ -164,7 +184,7 @@ export default function TransactionsPage() {
           <div style={{ opacity: loading ? 0.5 : 1 }}>
             <TransactionList
               transactions={data?.content}
-              emptyText={`No ${DIRECTIONS[filters.direction]?.label.toLowerCase() || ''} records match these filters.`}
+              emptyText={emptyText}
             />
           </div>
         )}

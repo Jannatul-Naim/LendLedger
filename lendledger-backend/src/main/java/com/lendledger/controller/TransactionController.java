@@ -34,7 +34,8 @@ import org.springframework.web.multipart.MultipartFile;
  * POST   /api/transactions/money   (JSON)
  * POST   /api/transactions/item    (multipart/form-data, optional "photo" file)
  * GET    /api/transactions?type=&amp;direction=&amp;status=&amp;contactId=&amp;from=&amp;to=&amp;q=&amp;page=&amp;size=&amp;sort=
- * GET    /api/transactions/{id}
+ * GET    /api/transactions/shared  (Update 2: records where I am the other person)
+ * GET    /api/transactions/{id}    (owner or the other person)
  * PUT    /api/transactions/{id}    (JSON)
  * DELETE /api/transactions/{id}
  * </pre>
@@ -78,6 +79,18 @@ public class TransactionController {
             @ModelAttribute TransactionFilter filter,
             @PageableDefault(size = 10, sort = "transactionDate", direction = Sort.Direction.DESC) Pageable pageable) {
         return transactionService.search(principal.getId(), filter, pageable);
+    }
+
+    /**
+     * "Shared with me": records other users created with me as their linked contact.
+     * Here direction=LEND means "I lent" (seen from my side).
+     */
+    @GetMapping("/shared")
+    public PageResponse<TransactionResponse> shared(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @ModelAttribute TransactionFilter filter,
+            @PageableDefault(size = 10, sort = "transactionDate", direction = Sort.Direction.DESC) Pageable pageable) {
+        return transactionService.searchShared(principal.getId(), filter, pageable);
     }
 
     @GetMapping("/{id}")

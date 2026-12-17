@@ -1,10 +1,12 @@
 // ONE list for money AND item records (polymorphism on the frontend side):
 // every record brings its own "displayValue" from the backend
 // ("৳ 1,500.00" for money, "Camera (GOOD)" for items), so the list does not care about the type.
+// Update 2: records shared with me are shown from MY side (see utils/perspective.js).
 import { useNavigate } from 'react-router-dom';
 import StatusBadge from './StatusBadge';
 import { DIRECTIONS } from '../utils/constants';
 import { formatDate } from '../utils/format';
+import { viewOf } from '../utils/perspective';
 
 export default function TransactionList({ transactions, showContact = true, emptyText = 'No records found.' }) {
   const navigate = useNavigate();
@@ -21,7 +23,8 @@ export default function TransactionList({ transactions, showContact = true, empt
   return (
     <div className="list-group list-group-flush">
       {transactions.map((tx) => {
-        const direction = DIRECTIONS[tx.direction];
+        const view = viewOf(tx);
+        const direction = DIRECTIONS[view.direction];
         const isMoney = tx.type === 'MONEY';
         return (
           <button
@@ -42,7 +45,7 @@ export default function TransactionList({ transactions, showContact = true, empt
                 {showContact && (
                   <>
                     {' '}
-                    {tx.direction === 'LEND' ? 'to' : 'from'} <strong>{tx.contactName}</strong>
+                    {view.direction === 'LEND' ? 'to' : 'from'} <strong>{view.personName}</strong>
                   </>
                 )}
                 {' · '}
@@ -51,6 +54,11 @@ export default function TransactionList({ transactions, showContact = true, empt
             </div>
 
             <div className="text-end flex-shrink-0">
+              {!view.mine && (
+                <span className="badge text-bg-light border me-1" title="Shared with me">
+                  <i className="bi bi-people" />
+                </span>
+              )}
               <StatusBadge status={tx.status} />
               {tx.dueDate && (
                 <div className={`small mt-1 ${tx.pastDue ? 'text-danger fw-semibold' : 'text-muted'}`}>

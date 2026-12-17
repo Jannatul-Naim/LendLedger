@@ -1,6 +1,7 @@
 package com.lendledger.repository;
 
 import com.lendledger.entity.Contact;
+import com.lendledger.entity.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -53,4 +54,20 @@ public interface ContactRepository extends JpaRepository<Contact, Long> {
             + "or (:phone is not null and c.phone = :phone))")
     List<Contact> findUnlinkedMatching(@Param("userId") Long userId, @Param("email") String email,
                                        @Param("phone") String phone);
+
+    // ---------- Update 2: chat partners ----------
+
+    /** Registered users that are in MY address book (my linked contacts). */
+    @Query("select distinct c.linkedUser from Contact c where c.owner.id = :ownerId and c.linkedUser is not null")
+    List<User> findLinkedUsersOf(@Param("ownerId") Long ownerId);
+
+    /** Users who have ME as a linked contact in THEIR address book. */
+    @Query("select distinct c.owner from Contact c where c.linkedUser.id = :userId")
+    List<User> findOwnersLinkedTo(@Param("userId") Long userId);
+
+    /** Are these two users connected by a linked contact (in either address book)? */
+    @Query("select count(c) > 0 from Contact c where "
+            + "(c.owner.id = :userA and c.linkedUser.id = :userB) or "
+            + "(c.owner.id = :userB and c.linkedUser.id = :userA)")
+    boolean areLinked(@Param("userA") Long userA, @Param("userB") Long userB);
 }

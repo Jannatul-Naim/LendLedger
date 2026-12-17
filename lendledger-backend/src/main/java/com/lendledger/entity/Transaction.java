@@ -69,6 +69,10 @@ public abstract class Transaction extends BaseEntity {
     @Column(length = 500)
     private String note;
 
+    /** Last day a reminder was sent for this record (so we never remind twice on one day). */
+    @Column(name = "last_reminder_date")
+    private LocalDate lastReminderDate;
+
     protected Transaction() {
     }
 
@@ -160,6 +164,43 @@ public abstract class Transaction extends BaseEntity {
         }
     }
 
+    /**
+     * "Open" = confirmed and not finished yet: ACTIVE, PARTIALLY_PAID or OVERDUE.
+     * Only open records can be repaid/returned, become overdue or get reminders.
+     */
+    public boolean isOpen() {
+        return status == TransactionStatus.ACTIVE
+                || status == TransactionStatus.PARTIALLY_PAID
+                || status == TransactionStatus.OVERDUE;
+    }
+
+    // =====================================================================
+    //  The other person (counterparty) and reminders
+    // =====================================================================
+
+    /** The registered user on the other side of this record, or null if the contact is not linked. */
+    public User getCounterparty() {
+        return contact == null ? null : contact.getLinkedUser();
+    }
+
+    public boolean hasCounterparty() {
+        return getCounterparty() != null;
+    }
+
+    public boolean isCounterparty(Long userId) {
+        User counterparty = getCounterparty();
+        return counterparty != null && counterparty.getId() != null && counterparty.getId().equals(userId);
+    }
+
+    /** Remember that a reminder went out today. */
+    public void recordReminderSent(LocalDate day) {
+        this.lastReminderDate = day;
+    }
+
+    public boolean wasRemindedOn(LocalDate day) {
+        return day != null && day.equals(lastReminderDate);
+    }
+
     /** True when there is a due date, it has passed, and the record is still open. */
     public boolean isPastDue(LocalDate today) {
         return dueDate != null && today.isAfter(dueDate) && !status.isFinal() && !isSettled();
@@ -208,5 +249,9 @@ public abstract class Transaction extends BaseEntity {
 
     public String getNote() {
         return note;
+    }
+
+    public LocalDate getLastReminderDate() {
+        return lastReminderDate;
     }
 }

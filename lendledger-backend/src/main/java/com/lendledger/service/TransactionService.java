@@ -21,7 +21,11 @@ public interface TransactionService {
 
     PageResponse<TransactionResponse> search(Long ownerId, TransactionFilter filter, Pageable pageable);
 
-    TransactionResponse get(Long ownerId, Long transactionId);
+    /** Records where this user is the OTHER person (their linked contact entry in someone else's book). */
+    PageResponse<TransactionResponse> searchShared(Long userId, TransactionFilter filter, Pageable pageable);
+
+    /** One record, visible to its owner AND to the counterparty (viewerRole tells which one is asking). */
+    TransactionResponse get(Long userId, Long transactionId);
 
     TransactionResponse update(Long ownerId, Long transactionId, UpdateTransactionRequest request);
 

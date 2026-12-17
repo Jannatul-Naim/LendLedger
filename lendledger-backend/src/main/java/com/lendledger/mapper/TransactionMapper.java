@@ -1,11 +1,14 @@
 package com.lendledger.mapper;
 
+import com.lendledger.dto.transaction.RepaymentResponse;
 import com.lendledger.dto.transaction.TransactionResponse;
 import com.lendledger.dto.transaction.TransactionResponse.ItemDetails;
 import com.lendledger.dto.transaction.TransactionResponse.MoneyDetails;
 import com.lendledger.entity.ItemTransaction;
 import com.lendledger.entity.MoneyTransaction;
+import com.lendledger.entity.Repayment;
 import com.lendledger.entity.Transaction;
+import com.lendledger.enums.ViewerRole;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
@@ -21,7 +24,22 @@ import java.time.LocalDate;
 @Component
 public class TransactionMapper {
 
+    /** For the owner's own lists and forms. */
     public TransactionResponse toResponse(Transaction tx) {
+        return toResponse(tx, ViewerRole.OWNER);
+    }
+
+    /** For a record that may be seen by its owner OR by the counterparty. */
+    public TransactionResponse toResponse(Transaction tx, Long viewerId) {
+        return toResponse(tx, tx.isOwnedBy(viewerId) ? ViewerRole.OWNER : ViewerRole.COUNTERPARTY);
+    }
+
+    public RepaymentResponse toRepaymentResponse(Repayment repayment) {
+        return new RepaymentResponse(repayment.getId(), repayment.getAmount(), repayment.getPaidDate(),
+                repayment.getNote(), repayment.getCreatedAt());
+    }
+
+    private TransactionResponse toResponse(Transaction tx, ViewerRole viewerRole) {
         return new TransactionResponse(
                 tx.getId(),
                 tx.getType(),
@@ -31,8 +49,14 @@ public class TransactionMapper {
                 tx.isSettled(),                // polymorphic
                 tx.isEditable(),
                 tx.isPastDue(LocalDate.now()),
+                viewerRole,
+                tx.getOwner().getId(),
+                tx.getOwner().getFullName(),
                 tx.getContact().getId(),
                 tx.getContact().getName(),
+                tx.hasCounterparty(),
+                tx.hasCounterparty() ? tx.getCounterparty().getId() : null,
+                tx.getLastReminderDate(),
                 tx.getTransactionDate(),
                 tx.getDueDate(),
                 tx.getNote(),

@@ -15,6 +15,8 @@ import AddMoneyPage from './pages/AddMoneyPage';
 import AddItemPage from './pages/AddItemPage';
 import TransactionDetailPage from './pages/TransactionDetailPage';
 import ProfilePage from './pages/ProfilePage';
+import NotificationsPage from './pages/NotificationsPage';
+import ChatPage from './pages/ChatPage';
 import NotFoundPage from './pages/NotFoundPage';
 
 export default function App() {
@@ -30,10 +32,15 @@ export default function App() {
           <Route path="/" element={<HomePage />} />
           <Route path="/contacts" element={<ContactsPage />} />
           <Route path="/contacts/:id" element={<ContactDetailPage />} />
-          <Route path="/transactions" element={<TransactionsPage />} />
+          <Route path="/transactions" element={<TransactionsPage key="mine" />} />
           <Route path="/transactions/new/money" element={<AddMoneyPage />} />
           <Route path="/transactions/new/item" element={<AddItemPage />} />
           <Route path="/transactions/:id" element={<TransactionDetailPage />} />
+          {/* Update 2 */}
+          <Route path="/shared" element={<TransactionsPage key="shared" shared />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
+          <Route path="/chat" element={<ChatPage />} />
+          <Route path="/chat/:userId" element={<ChatPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/home" element={<Navigate to="/" replace />} />
           <Route path="*" element={<NotFoundPage />} />

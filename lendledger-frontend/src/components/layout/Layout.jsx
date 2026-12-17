@@ -2,9 +2,13 @@
 // - PC / tablet (>= 768px): dark sidebar on the left.
 // - Phone (< 768px): top navbar with a hamburger button that opens a collapsible menu.
 // The page content is rendered by <Outlet /> (React Router).
+// Update 2: bell icon with the unread counter + a small dot that shows the live connection.
 import { useState } from 'react';
 import { Link, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useRealtime } from '../../context/RealtimeContext';
+import { detachPushSubscription } from '../../utils/push';
+import CountBadge from '../CountBadge';
 import { fileUrl } from '../../utils/format';
 import NavMenu from './NavMenu';
 
@@ -27,12 +31,32 @@ function UserBox({ user, onLogout }) {
   );
 }
 
+/** Bell icon linking to the notifications page. */
+function Bell({ onClick }) {
+  const { notificationUnread, connected } = useRealtime();
+  return (
+    <Link
+      to="/notifications"
+      className="btn btn-dark position-relative px-2"
+      onClick={onClick}
+      title={connected ? 'Notifications (live)' : 'Notifications (reconnecting...)'}
+      aria-label="Notifications"
+    >
+      <i className="bi bi-bell fs-5" />
+      <CountBadge count={notificationUnread} className="position-absolute top-0 start-100 translate-middle" />
+      <span className={`live-dot ${connected ? 'bg-success' : 'bg-secondary'}`} />
+    </Link>
+  );
+}
+
 export default function Layout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    // stop browser pushes for this user on this browser (best effort - never blocks logout)
+    await Promise.race([detachPushSubscription().catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
     logout();
     navigate('/login');
   };
@@ -48,7 +72,10 @@ export default function Layout() {
     <div className="d-md-flex">
       {/* ---------- Sidebar (PC) ---------- */}
       <aside className="app-sidebar bg-dark d-none d-md-flex flex-column p-3 flex-shrink-0">
-        <div className="mb-4 fs-5">{brand}</div>
+        <div className="mb-4 fs-5 d-flex align-items-center justify-content-between">
+          {brand}
+          <Bell />
+        </div>
         <NavMenu />
         <div className="mt-auto pt-3 border-top border-secondary">
           <UserBox user={user} onLogout={handleLogout} />
@@ -59,6 +86,9 @@ export default function Layout() {
       <nav className="navbar navbar-dark bg-dark d-md-none sticky-top">
         <div className="container-fluid">
           {brand}
+          <div className="ms-auto me-2">
+            <Bell onClick={() => setMenuOpen(false)} />
+          </div>
           <button
             className="navbar-toggler"
             type="button"

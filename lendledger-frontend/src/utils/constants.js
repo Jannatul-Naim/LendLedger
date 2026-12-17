@@ -25,3 +25,19 @@ export const SORT_OPTIONS = [
 ];
 
 export const PAGE_SIZES = [5, 10, 20, 50];
+
+/** Statuses in which a record is "open": it can be repaid/returned, reminded and become overdue. */
+export const OPEN_STATUSES = ['ACTIVE', 'PARTIALLY_PAID', 'OVERDUE'];
+
+/** Icon + color for each notification type (Java enum NotificationType). */
+export const NOTIFICATION_TYPES = {
+  CONFIRMATION_REQUEST: { icon: 'bi-patch-question', color: 'primary' },
+  CONFIRMED: { icon: 'bi-patch-check', color: 'success' },
+  REJECTED: { icon: 'bi-x-octagon', color: 'danger' },
+  CANCELLED: { icon: 'bi-slash-circle', color: 'secondary' },
+  REPAYMENT: { icon: 'bi-cash-stack', color: 'success' },
+  ITEM_RETURNED: { icon: 'bi-box-arrow-in-left', color: 'success' },
+  DUE_SOON: { icon: 'bi-hourglass-split', color: 'warning' },
+  OVERDUE: { icon: 'bi-alarm', color: 'danger' },
+  REMINDER: { icon: 'bi-bell', color: 'info' },
+};

@@ -1,9 +1,9 @@
-// Home = placeholder dashboard for Update 1: greeting, quick actions and the 5 latest records.
-// Real statistics and charts come with the Python service in Update 3.
+// Home = greeting, quick actions, records waiting for MY confirmation (Update 2)
+// and the 5 latest records. Real statistics and charts come with the Python service in Update 3.
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { getTransactions } from '../api/transactionApi';
+import { getSharedTransactions, getTransactions } from '../api/transactionApi';
 import TransactionList from '../components/TransactionList';
 import Loading from '../components/Loading';
 import ErrorAlert from '../components/ErrorAlert';
@@ -20,6 +20,13 @@ export default function HomePage() {
   const { user } = useAuth();
   const [recent, setRecent] = useState(null);
   const [error, setError] = useState('');
+  const [waiting, setWaiting] = useState(null);
+
+  useEffect(() => {
+    getSharedTransactions({ status: 'PENDING_CONFIRMATION', page: 0, size: 5, sort: 'createdAt,desc' })
+      .then(setWaiting)
+      .catch(() => setWaiting(null));
+  }, []);
 
   useEffect(() => {
     getTransactions({ page: 0, size: 5, sort: 'createdAt,desc' })
@@ -45,6 +52,19 @@ export default function HomePage() {
           </div>
         ))}
       </div>
+
+      {waiting?.totalElements > 0 && (
+        <div className="card shadow-sm border-0 border-start border-primary border-4 mb-4">
+          <div className="card-header bg-white d-flex justify-content-between align-items-center">
+            <span className="fw-semibold">
+              <i className="bi bi-patch-question text-primary me-2" />
+              Waiting for your confirmation ({waiting.totalElements})
+            </span>
+            <Link to="/shared?status=PENDING_CONFIRMATION" className="small">View all</Link>
+          </div>
+          <TransactionList transactions={waiting.content} />
+        </div>
+      )}
 
       <div className="row g-3">
         <div className="col-lg-8">

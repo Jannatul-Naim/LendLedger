@@ -95,3 +95,58 @@ body {
   background: rgba(0, 0, 0, 0.5);
   z-index: 1040;
 }
+
+/* ----- Update 2: live connection dot on the bell ----- */
+.live-dot {
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1px solid #212529;
+}
+
+/* ----- Update 2: chat ----- */
+.chat-card {
+  height: calc(100vh - 9rem);
+  min-height: 420px;
+}
+
+.chat-messages {
+  overflow-y: auto;
+  background-color: #f8f9fb;
+}
+
+.chat-bubble {
+  max-width: 78%;
+  padding: 0.5rem 0.75rem;
+  border-radius: 1rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.chat-bubble.mine {
+  background-color: #0d6efd;
+  color: #fff;
+  border-bottom-right-radius: 0.25rem;
+}
+
+.chat-bubble.theirs {
+  background-color: #fff;
+  border: 1px solid #dee2e6;
+  border-bottom-left-radius: 0.25rem;
+}
+
+.chat-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+/* unread notification rows */
+.notification-unread {
+  background-color: #eef4ff;
+}

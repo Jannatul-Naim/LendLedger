@@ -146,4 +146,27 @@ class MoneyTransactionTest {
         assertFalse(tx.isPastDue(TODAY));
         assertTrue(tx.isPastDue(TODAY.plusDays(31)));
     }
+
+    // ---------- Update 2: repayment history ----------
+
+    @Test
+    void repaymentsAreKeptAsHistory() {
+        MoneyTransaction tx = newActive("1000");
+        tx.addRepayment(new BigDecimal("300"), TODAY, "first part");
+        tx.addRepayment(new BigDecimal("200"), TODAY, null);
+
+        assertEquals(2, tx.getRepayments().size());
+        assertEquals("first part", tx.getRepayments().get(0).getNote());
+        assertEquals(new BigDecimal("500"), tx.getPaidAmount());
+        // the list is read-only: history can only grow through addRepayment()
+        assertThrows(UnsupportedOperationException.class, () -> tx.getRepayments().clear());
+    }
+
+    @Test
+    void repaymentDateCannotBeBeforeTransactionDate() {
+        MoneyTransaction tx = newActive("1000");
+        assertThrows(BusinessRuleException.class,
+                () -> tx.addRepayment(BigDecimal.ONE, TODAY.minusDays(1), null));
+        assertTrue(tx.getRepayments().isEmpty());
+    }
 }

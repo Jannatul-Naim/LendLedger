@@ -9,6 +9,8 @@ import com.lendledger.entity.User;
 import com.lendledger.enums.Role;
 import com.lendledger.enums.TransactionDirection;
 import com.lendledger.enums.TransactionStatus;
+import com.lendledger.enums.ViewerRole;
+import com.lendledger.event.TransactionCreatedEvent;
 import com.lendledger.exception.BusinessRuleException;
 import com.lendledger.exception.ResourceNotFoundException;
 import com.lendledger.factory.TransactionFactory;
@@ -23,6 +25,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
@@ -31,6 +34,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -51,6 +55,7 @@ class TransactionServiceImplTest {
     @Mock private ContactRepository contactRepository;
     @Mock private UserRepository userRepository;
     @Mock private FileStorageService fileStorageService;
+    @Mock private ApplicationEventPublisher eventPublisher;
 
     private TransactionServiceImpl service;
     private User owner;
@@ -59,7 +64,7 @@ class TransactionServiceImplTest {
     @BeforeEach
     void setUp() {
         service = new TransactionServiceImpl(transactionRepository, contactRepository, userRepository,
-                new TransactionFactory(), new TransactionMapper(), fileStorageService);
+                new TransactionFactory(), new TransactionMapper(), fileStorageService, eventPublisher);
 
         owner = new User("Rahim", "rahim@test.com", null, "hash", Role.USER);
         ReflectionTestUtils.setField(owner, "id", OWNER_ID);   // ids normally come from the DB
@@ -104,6 +109,9 @@ class TransactionServiceImplTest {
         TransactionResponse response = service.createMoney(OWNER_ID, moneyRequest());
 
         assertEquals(TransactionStatus.PENDING_CONFIRMATION, response.status());
+        assertTrue(response.contactLinked());
+        // Observer: the service only publishes an event; the listener notifies Karim
+        verify(eventPublisher).publishEvent(any(TransactionCreatedEvent.class));
     }
 
     @Test
@@ -117,9 +125,24 @@ class TransactionServiceImplTest {
 
     @Test
     void get_recordOfAnotherUser_throwsNotFound() {
-        when(transactionRepository.findByIdAndOwnerId(99L, OTHER_USER_ID)).thenReturn(Optional.empty());
+        when(transactionRepository.findVisibleTo(99L, OTHER_USER_ID)).thenReturn(Optional.empty());
 
         assertThrows(ResourceNotFoundException.class, () -> service.get(OTHER_USER_ID, 99L));
+    }
+
+    @Test
+    void get_byCounterparty_returnsCounterpartyView() {
+        User karim = new User("Karim", "karim@test.com", "01711111111", "hash", Role.USER);
+        ReflectionTestUtils.setField(karim, "id", OTHER_USER_ID);
+        contact.linkTo(karim);
+        MoneyTransaction tx = new MoneyTransaction(owner, contact, TransactionDirection.LEND, BigDecimal.TEN,
+                LocalDate.now(), null, null, TransactionStatus.PENDING_CONFIRMATION);
+        when(transactionRepository.findVisibleTo(5L, OTHER_USER_ID)).thenReturn(Optional.of(tx));
+
+        TransactionResponse response = service.get(OTHER_USER_ID, 5L);
+
+        assertEquals(ViewerRole.COUNTERPARTY, response.viewerRole());
+        assertEquals("Rahim", response.ownerName());
     }
 
     @Test

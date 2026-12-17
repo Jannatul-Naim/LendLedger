@@ -1,6 +1,7 @@
 # ----- Java / Maven -----
 lendledger-backend/target/
 lendledger-backend/uploads/
+lendledger-backend/vapid-keys.properties
 *.class
 *.log
 

@@ -1,8 +1,10 @@
-// Profile: photo upload, name/phone form and change-password form.
+// Profile: photo upload, name/phone form, change-password form
+// and (Update 2) the browser-notifications switch.
 import { useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { changePassword, updateMe, uploadProfilePhoto } from '../api/userApi';
 import ErrorAlert from '../components/ErrorAlert';
+import PushToggleCard from '../components/PushToggleCard';
 import { fileUrl, formatDate, getErrorMessage, getFieldErrors } from '../utils/format';
 
 function SuccessAlert({ message }) {
@@ -120,6 +122,9 @@ export default function ProfilePage() {
               </button>
               <div className="mt-2"><ErrorAlert message={photoError} /></div>
             </div>
+          </div>
+          <div className="mt-3">
+            <PushToggleCard />
           </div>
         </div>
 

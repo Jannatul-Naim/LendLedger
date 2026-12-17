@@ -29,6 +29,7 @@ import java.util.List;
  * <ul>
  *   <li>Stateless - no HTTP session, every request carries its JWT.</li>
  *   <li>/api/auth/** and /uploads/** are public, /api/admin/** needs ADMIN, everything else needs login.</li>
+ *   <li>/ws/** (WebSocket handshake) is open; the STOMP CONNECT frame carries the JWT.</li>
  *   <li>Our JwtAuthenticationFilter runs before Spring's username/password filter.</li>
  *   <li>CORS allows the React dev server (http://localhost:5173).</li>
  * </ul>
@@ -64,6 +65,9 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/uploads/**").permitAll()
                         .requestMatchers("/error").permitAll()
+                        // WebSocket handshake: the JWT is checked on the STOMP CONNECT frame instead
+                        // (StompAuthChannelInterceptor), because browsers cannot add headers to it.
+                        .requestMatchers("/ws/**").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex
