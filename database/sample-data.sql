@@ -1,5 +1,5 @@
 -- =====================================================================
---  LendLedger - sample data (Updates 1 and 2)
+--  LendLedger - sample data (Updates 1, 2 and 3)
 --
 --  Run AFTER schema.sql:   mysql -u root -p lendledger < database/sample-data.sql
 --  WARNING: this script first EMPTIES all LendLedger tables.
@@ -9,6 +9,7 @@
 --    rahim@example.com    / password123  (USER - has most of the sample records)
 --    karim@example.com    / password123  (USER - linked to Rahim: shared records, notifications, chat)
 --    nusrat@example.com   / password123  (USER)
+--    tanvir@example.com   / password123  (USER - member of the "Cox's Bazar Trip" group)
 --
 --  Dates are relative to today (CURDATE()), so "overdue" stays overdue
 --  no matter when you run the script.
@@ -19,6 +20,11 @@ SET NAMES utf8mb4;
 USE lendledger;
 
 SET FOREIGN_KEY_CHECKS = 0;
+TRUNCATE TABLE group_settlements;
+TRUNCATE TABLE expense_shares;
+TRUNCATE TABLE group_expenses;
+TRUNCATE TABLE group_members;
+TRUNCATE TABLE expense_groups;
 TRUNCATE TABLE chat_messages;
 TRUNCATE TABLE push_subscriptions;
 TRUNCATE TABLE notifications;
@@ -41,17 +47,19 @@ INSERT INTO users (id, created_at, updated_at, full_name, email, phone, password
 (3, NOW(), NOW(), 'Karim Hossain', 'karim@example.com', '01711000002',
     '$2a$10$0/KAg61YtzToEZajF9Gece2trxT6qZ7CCM5LqSIv19BsEWE.iCnf2', 'USER', NULL),
 (4, NOW(), NOW(), 'Nusrat Jahan', 'nusrat@example.com', '01711000003',
+    '$2a$10$0/KAg61YtzToEZajF9Gece2trxT6qZ7CCM5LqSIv19BsEWE.iCnf2', 'USER', NULL),
+(5, NOW(), NOW(), 'Tanvir Ahmed', 'tanvir@example.com', '01911000005',
     '$2a$10$0/KAg61YtzToEZajF9Gece2trxT6qZ7CCM5LqSIv19BsEWE.iCnf2', 'USER', NULL);
 
 -- ---------------------------------------------------------------------
 -- Contacts
--- Rahim's address book: Karim (registered -> linked), Sadia and Tanvir (not registered)
+-- Rahim's address book: Karim and Tanvir (registered -> linked), Sadia (not registered)
 -- Karim's address book: Rahim (linked)
 -- ---------------------------------------------------------------------
 INSERT INTO contacts (id, created_at, updated_at, owner_id, name, phone, email, note, linked_user_id) VALUES
 (1, NOW(), NOW(), 2, 'Karim Hossain', '01711000002', 'karim@example.com', 'University friend', 3),
 (2, NOW(), NOW(), 2, 'Sadia Akter',   '01811000004', 'sadia@example.com', 'Neighbour',         NULL),
-(3, NOW(), NOW(), 2, 'Tanvir Ahmed',  '01911000005', NULL,                'Office colleague',  NULL),
+(3, NOW(), NOW(), 2, 'Tanvir Ahmed',  '01911000005', NULL,                'Office colleague',  5),
 (4, NOW(), NOW(), 3, 'Rahim Uddin',   '01711000001', 'rahim@example.com', NULL,                2),
 (5, NOW(), NOW(), 3, 'Shuvo Das',     '01611000006', NULL,                'Cousin',            NULL);
 
@@ -112,6 +120,62 @@ INSERT INTO chat_messages (id, created_at, updated_at, sender_id, recipient_id, 
 (2, NOW() - INTERVAL 2 DAY + INTERVAL 5 MINUTE, NOW() - INTERVAL 2 DAY, 3, 2, 'Thanks! I will confirm it tonight.', NOW() - INTERVAL 1 DAY),
 (3, NOW() - INTERVAL 1 DAY, NOW() - INTERVAL 1 DAY, 2, 3, 'Also added the Arduino kit, I will return it after the project.', NULL);
 
+-- =====================================================================
+--  UPDATE 3 sample data - expense groups
+-- =====================================================================
+
+-- Group 1 "Cox's Bazar Trip" (owner Rahim): Rahim, Karim and Tanvir
+--   Hotel   9000 paid by Rahim,  EQUAL       Rahim 3000 | Karim 3000 | Tanvir 3000
+--   Dinner  2400 paid by Karim,  EXACT       Rahim 1000 | Karim  600 | Tanvir  800
+--   Bus     3000 paid by Tanvir, PERCENTAGE  Rahim 1200 | Karim  900 | Tanvir  900  (40/30/30 %)
+--   Tanvir already paid Rahim 1000 back.
+--   Balances: Rahim +2800, Karim -2100, Tanvir -700
+--   Settle up: Karim pays Rahim 2100, Tanvir pays Rahim 700
+-- Group 2 "AOOP project snacks" (owner Karim): Karim and Rahim - already settled.
+INSERT INTO expense_groups (id, created_at, updated_at, name, description, owner_id) VALUES
+(1, NOW() - INTERVAL 21 DAY, NOW() - INTERVAL 21 DAY, 'Cox''s Bazar Trip', '3 days at the beach in November', 2),
+(2, NOW() - INTERVAL 8 DAY,  NOW() - INTERVAL 8 DAY,  'AOOP project snacks', 'Tea, snacks and printing for the project team', 3);
+
+INSERT INTO group_members (id, created_at, updated_at, group_id, user_id) VALUES
+(1, NOW() - INTERVAL 21 DAY, NOW() - INTERVAL 21 DAY, 1, 2),
+(2, NOW() - INTERVAL 21 DAY, NOW() - INTERVAL 21 DAY, 1, 3),
+(3, NOW() - INTERVAL 21 DAY, NOW() - INTERVAL 21 DAY, 1, 5),
+(4, NOW() - INTERVAL 8 DAY,  NOW() - INTERVAL 8 DAY,  2, 3),
+(5, NOW() - INTERVAL 8 DAY,  NOW() - INTERVAL 8 DAY,  2, 2);
+
+INSERT INTO group_expenses (id, created_at, updated_at, group_id, paid_by_id, created_by_id, description, amount,
+                            expense_date, split_type, note) VALUES
+(1, NOW() - INTERVAL 20 DAY, NOW() - INTERVAL 20 DAY, 1, 2, 2, 'Hotel (2 nights)', 9000.00, CURDATE() - INTERVAL 20 DAY, 'EQUAL',      NULL),
+(2, NOW() - INTERVAL 19 DAY, NOW() - INTERVAL 19 DAY, 1, 3, 3, 'Seafood dinner',   2400.00, CURDATE() - INTERVAL 19 DAY, 'EXACT',      'Rahim had the big lobster'),
+(3, NOW() - INTERVAL 18 DAY, NOW() - INTERVAL 18 DAY, 1, 5, 5, 'Bus tickets',      3000.00, CURDATE() - INTERVAL 18 DAY, 'PERCENTAGE', 'Rahim took the business seat'),
+(4, NOW() - INTERVAL 7 DAY,  NOW() - INTERVAL 7 DAY,  2, 3, 3, 'Snacks and printing', 500.00, CURDATE() - INTERVAL 7 DAY, 'EQUAL',     NULL);
+
+INSERT INTO expense_shares (id, created_at, updated_at, expense_id, user_id, amount, split_value) VALUES
+(1,  NOW(), NOW(), 1, 2, 3000.00, NULL),
+(2,  NOW(), NOW(), 1, 3, 3000.00, NULL),
+(3,  NOW(), NOW(), 1, 5, 3000.00, NULL),
+(4,  NOW(), NOW(), 2, 2, 1000.00, 1000.0000),
+(5,  NOW(), NOW(), 2, 3,  600.00,  600.0000),
+(6,  NOW(), NOW(), 2, 5,  800.00,  800.0000),
+(7,  NOW(), NOW(), 3, 2, 1200.00,   40.0000),
+(8,  NOW(), NOW(), 3, 3,  900.00,   30.0000),
+(9,  NOW(), NOW(), 3, 5,  900.00,   30.0000),
+(10, NOW(), NOW(), 4, 3,  250.00, NULL),
+(11, NOW(), NOW(), 4, 2,  250.00, NULL);
+
+INSERT INTO group_settlements (id, created_at, updated_at, group_id, from_user_id, to_user_id, created_by_id, amount,
+                               settled_date, note) VALUES
+(1, NOW() - INTERVAL 10 DAY, NOW() - INTERVAL 10 DAY, 1, 5, 2, 5, 1000.00, CURDATE() - INTERVAL 10 DAY, 'First part'),
+(2, NOW() - INTERVAL 6 DAY,  NOW() - INTERVAL 6 DAY,  2, 2, 3, 2,  250.00, CURDATE() - INTERVAL 6 DAY,  NULL);
+
+-- Group notifications for Karim
+INSERT INTO notifications (id, created_at, updated_at, recipient_id, type, title, message, link, read_at) VALUES
+(3, NOW() - INTERVAL 21 DAY, NOW() - INTERVAL 21 DAY, 3, 'GROUP_ADDED', 'Added to a group',
+    'Rahim Uddin added you to the group "Cox''s Bazar Trip".', '/groups/1', NOW() - INTERVAL 20 DAY),
+(4, NOW() - INTERVAL 18 DAY, NOW() - INTERVAL 18 DAY, 3, 'GROUP_EXPENSE', 'New group expense',
+    'Tanvir Ahmed paid ৳ 3,000.00 for "Bus tickets" in "Cox''s Bazar Trip". Your share: ৳ 900.00.',
+    '/groups/1', NULL);
+
 -- Make sure new rows get ids after the sample ids
 ALTER TABLE users AUTO_INCREMENT = 100;
 ALTER TABLE contacts AUTO_INCREMENT = 100;
@@ -119,3 +183,8 @@ ALTER TABLE transactions AUTO_INCREMENT = 100;
 ALTER TABLE repayments AUTO_INCREMENT = 100;
 ALTER TABLE notifications AUTO_INCREMENT = 100;
 ALTER TABLE chat_messages AUTO_INCREMENT = 100;
+ALTER TABLE expense_groups AUTO_INCREMENT = 100;
+ALTER TABLE group_members AUTO_INCREMENT = 100;
+ALTER TABLE group_expenses AUTO_INCREMENT = 100;
+ALTER TABLE expense_shares AUTO_INCREMENT = 100;
+ALTER TABLE group_settlements AUTO_INCREMENT = 100;

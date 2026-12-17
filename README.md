@@ -7,14 +7,27 @@ and search/filter all records.
 * **Update 2** – repayments + repayment history, item returns, confirm/reject by the other person
   ("Shared with me"), live notifications (WebSocket) + browser push notifications, automatic
   overdue detection and due-date reminders (Spring Scheduler), manual reminders and chat.
+* **Update 3** – groups with shared expenses (equal / exact / percentage / shares split), payments
+  inside a group, "who pays whom" settle-up and dashboard statistics (small Python FastAPI service),
+  Chart.js dashboard, Excel reports (Apache POI), group notifications and an admin page.
 
 | Folder | What it is |
 |---|---|
 | `lendledger-backend/` | Java 17 · Spring Boot 3 · JPA/Hibernate · Spring Security + JWT · MySQL 8 |
-| `lendledger-frontend/` | React (Vite) · Bootstrap 5 · Axios · React Router · SockJS + STOMP |
-| `database/` | `schema.sql` (MySQL tables), `sample-data.sql` (demo data), `migrate-update2.sql` |
+| `lendledger-frontend/` | React (Vite) · Bootstrap 5 · Axios · React Router · Chart.js · SockJS + STOMP |
+| `lendledger-fastapi/` | Python 3 · FastAPI · pandas – **only** group settle-up and dashboard statistics |
+| `database/` | `schema.sql` (MySQL tables), `sample-data.sql` (demo data), `migrate-update2.sql`, `migrate-update3.sql` |
 | `postman/` | Postman collection with automatic tests for every endpoint |
-| `lendledger-fastapi/` | *(Update 3 – Python settle-up & statistics service)* |
+
+How the parts talk to each other:
+
+```
+React (5173) ──REST + WebSocket──▶ Spring Boot (8080) ──JDBC──▶ MySQL
+                                        │
+                                        └──REST + X-Internal-Key──▶ FastAPI (8000)
+```
+The browser never calls FastAPI. Spring Boot owns the database and all security; it sends FastAPI
+only the numbers it needs and gets the calculated result back.
 
 ---
 
@@ -26,6 +39,7 @@ and search/filter all records.
 | Maven | 3.9+ (or use IntelliJ's built-in Maven) | `mvn -v` |
 | MySQL Server | 8.x | `mysql --version` |
 | Node.js | 18+ (20 LTS recommended) | `node -v` |
+| Python | 3.10+ (3.12/3.13 tested) | `python --version` (Windows: `py --version`) |
 
 ## 2. Run it step by step
 
@@ -59,11 +73,37 @@ and search/filter all records.
    `lendledger-backend/vapid-keys.properties` (git-ignored – keep it, otherwise browsers have
    to subscribe again). Nothing to configure.
 
-### Coming from Update 1? (existing database)
+### Coming from Update 1 or 2? (existing database)
 Pick one:
-* re-run `schema.sql` + `sample-data.sql` (resets the demo data), **or**
-* run `database/migrate-update2.sql` once (keeps your data), **or**
-* just start the backend – `ddl-auto=update` adds the new tables and column itself.
+* re-run `schema.sql` + `sample-data.sql` (resets the demo data – easiest), **or**
+* run the migration(s) once (keeps your data): from Update 1 run `migrate-update2.sql` and then
+  `migrate-update3.sql`; from Update 2 run only `migrate-update3.sql`:
+  ```bash
+  mysql -u root -p lendledger < database/migrate-update3.sql
+  ```
+  **or**
+* just start the backend – `ddl-auto=update` adds the new tables and columns itself.
+
+### Step 2b – FastAPI statistics service (port 8000)
+Needed for the dashboard charts and the group "who pays whom" suggestions. Everything else works
+without it (the pages then show a short "service not running" message).
+```bash
+cd lendledger-fastapi
+python -m venv .venv
+```
+Activate the virtual environment – macOS/Linux: `source .venv/bin/activate`,
+Windows: `.venv\Scripts\activate`. Then:
+```bash
+pip install -r requirements.txt
+uvicorn app.main:app --port 8000
+```
+Check **http://localhost:8000/health** → `{"status":"ok"}`; the interactive docs are at
+**http://localhost:8000/docs**.
+
+The backend sends a shared key in the `X-Internal-Key` header. Both sides default to the same demo
+value, so nothing has to be set for a local run. To change it, set the **same** value in both places:
+`LENDLEDGER_INTERNAL_KEY` (for FastAPI) and `FASTAPI_API_KEY` (for Spring Boot). If FastAPI runs
+somewhere else, set `FASTAPI_URL` (default `http://localhost:8000`).
 
 ### Step 3 – Frontend (port 5173)
 ```bash
@@ -81,6 +121,7 @@ to `.env` and change `VITE_API_URL`.)
 | `rahim@example.com` | `password123` | USER – owns most demo records |
 | `karim@example.com` | `password123` | USER – Rahim's linked contact: 2 records wait for his confirmation, 2 notifications, chat |
 | `nusrat@example.com` | `password123` | USER |
+| `tanvir@example.com` | `password123` | USER – Karim's linked contact, member of the trip group |
 | `admin@lendledger.com` | `admin123` | ADMIN (also auto-created at start-up if missing) |
 
 **Try Update 2 with two browsers:** log in as Rahim in one browser and as Karim in another
@@ -92,16 +133,40 @@ or chat with each other.
 in Chrome, Edge and Firefox (push needs `localhost` or HTTPS). When LendLedger is open and in front
 you get an in-page toast; otherwise a system notification.
 
+**Try Update 3:**
+* Log in as Rahim – the **Home** page now shows the dashboard: totals, a monthly *lent vs borrowed*
+  chart, records by status, the biggest open balances and what is due in the next 7 days
+  (every chart has a *Table* button that shows the same numbers as a table).
+* **Groups → Cox's Bazar Trip** (Rahim, Karim, Tanvir): three expenses split *equally*, by *exact
+  amounts* and by *percentage*, one payment, the balance of every member and the suggested payments
+  ("Karim pays Rahim ৳ 2,100.00", "Tanvir pays Rahim ৳ 700.00"). Open the same group as Karim in a
+  second browser, add an expense, and Rahim's page updates live with a toast.
+* *Mark paid* on a suggestion records the payment; when every balance is zero, members can leave
+  and the owner can delete the group.
+* **Excel** buttons: on *Records* (uses the current filters) and on a group page.
+* Log in as `admin@lendledger.com` – the **Admin** menu shows counts and all users.
+
 ### Run the unit tests
 ```bash
 cd lendledger-backend
 mvn test
 ```
-67 tests, no MySQL needed:
+119 tests, no MySQL and no Python needed:
 `TransactionStatusTest` (State pattern), `MoneyTransactionTest` + `ItemTransactionTest` (entity rules,
 repayment history, returns), `TransactionServiceImplTest`, `TransactionActionServiceImplTest`
 (who may confirm/repay/remind), `NotificationServiceImplTest` (Strategy – every channel is used, a broken
-one does not stop the others) and `DueDateServiceImplTest` (overdue + reminders with a fixed date).
+one does not stop the others), `DueDateServiceImplTest` (overdue + reminders with a fixed date) and for
+Update 3: `SplitStrategyTest` (all four splits + rounding), `GroupEntitiesTest`,
+`GroupBalanceCalculatorTest`, `GroupServiceImplTest`, `GroupExpenseServiceImplTest` (who may do what),
+`ReportServiceImplTest` (opens the generated Excel file again and checks it), `StatsServiceImplTest`,
+`FastApiClientTest` (against a tiny fake HTTP server – also "service down") and
+`GroupNotificationListenerTest`.
+
+The Python service has its own tests (11, pytest – installed by `requirements.txt`, run inside the activated `.venv`):
+```bash
+cd lendledger-fastapi
+pytest
+```
 
 ---
 
@@ -145,6 +210,42 @@ All endpoints except `/api/auth/**` need the header `Authorization: Bearer <toke
 | GET | `/api/push/public-key` | – | VAPID public key |
 | POST | `/api/push/subscribe` · `/unsubscribe` | browser `PushSubscription.toJSON()` · `{endpoint}` | |
 
+**Update 3 endpoints** (a user who is not a member of the group gets 404)
+
+| Method | URL | Body | Who |
+|---|---|---|---|
+| GET / POST | `/api/groups` | JSON `{name, description?, memberIds[]}` for POST | my groups / create (members must be my linked contacts) |
+| GET / PUT / DELETE | `/api/groups/{id}` | JSON `{name, description?}` for PUT | members / owner / owner (only when all balances are 0) |
+| GET | `/api/groups/{id}/candidates` | – | linked contacts that can still be added |
+| POST | `/api/groups/{id}/members` | JSON `{userId}` | owner |
+| DELETE | `/api/groups/{id}/members/{userId}` | – | owner removes, or a member leaves (balance must be 0) |
+| GET / POST | `/api/groups/{id}/expenses` | JSON `{description, amount, paidByUserId, expenseDate, splitType, shares:[{userId, value?}], note?}` | members |
+| DELETE | `/api/groups/{id}/expenses/{expenseId}` | – | who added it, or the owner |
+| GET / POST | `/api/groups/{id}/settlements` | JSON `{fromUserId, toUserId, amount, settledDate, note?}` | members; only the payer or receiver may record it |
+| DELETE | `/api/groups/{id}/settlements/{settlementId}` | – | who added it, or the owner |
+| GET | `/api/groups/{id}/settle-up` | – | balances + suggested payments (FastAPI) |
+| GET | `/api/stats/dashboard?months=6` | – | dashboard numbers (FastAPI), `months` 1–24 |
+| GET | `/api/reports/transactions.xlsx` | same query as `/api/transactions` + `includeShared=true/false` | Excel: *Records*, *Repayments*, *Summary* |
+| GET | `/api/reports/groups/{id}.xlsx` | – | Excel: *Expenses*, *Balances*, *Payments*, *Suggested payments*, *Summary* |
+| GET | `/api/admin/overview` | – | ADMIN only (403 otherwise) |
+| GET | `/api/admin/users?q=&page=&size=` | – | ADMIN only |
+
+`splitType` and the `value` in each share:
+
+| `splitType` | `value` | Example (৳ 1,000, 3 people) |
+|---|---|---|
+| `EQUAL` | not needed | 333.34 / 333.33 / 333.33 (the extra paisa goes to the first person) |
+| `EXACT` | the amount in taka – must add up to the total | 500 / 300 / 200 |
+| `PERCENTAGE` | percent – must add up to 100 | 50 / 30 / 20 → 500 / 300 / 200 |
+| `SHARES` | a weight (whole or decimal) | 2 / 1 / 1 → 500 / 250 / 250 |
+
+**FastAPI service** (called only by the backend, header `X-Internal-Key`): `GET /health`,
+`POST /settle-up` (members, expenses, payments → balances + a short list of payments that settles
+everyone), `POST /stats/dashboard` (the user's records → totals, monthly sums, counts, top people,
+due soon). If it is not running, those two backend endpoints answer **503** with
+*"The statistics service is not running. Start lendledger-fastapi and try again."*; the group Excel
+file is still created, with "Not available" on the *Suggested payments* sheet.
+
 **WebSocket:** SockJS endpoint `http://localhost:8080/ws`, STOMP. Send the JWT in the CONNECT frame
 header `Authorization: Bearer <token>`. Subscribe to `/user/queue/notifications` and `/user/queue/chat`
 (other destinations are refused).
@@ -165,7 +266,8 @@ Allowed `sort` fields: `transactionDate, dueDate, createdAt, updatedAt, status, 
 Import `postman/LendLedger.postman_collection.json`, load `sample-data.sql`, then run the
 folders **in order** (Collection Runner works too). *Login* stores the JWT automatically and the
 create requests store the new ids. For the two file requests, pick an image in the *Body* tab.
-Reload `sample-data.sql` before running the collection a second time.
+Reload `sample-data.sql` before running the collection a second time. For folders 9–12 the
+FastAPI service must be running (Step 2b).
 
 | # | Request | Expected |
 |---|---|---|
@@ -209,6 +311,23 @@ Reload `sample-data.sql` before running the collection a second time.
 | 37 | Chat: conversations, send, unread count, messages, mark read | 200 / 201 |
 | 38 | Chat with yourself / with a non-linked user / empty message | 400 / 403 / 400 |
 | 39 | Push public key / subscribe with `http://` / without keys | 200 / 400 / 400 |
+| **Update 3** | | |
+| 40 | Login as Tanvir / as Admin (save `tanvirToken`, `adminToken`) | 200 |
+| 41 | My groups / group 1 detail as Karim (balances +2800 / −2100 / −700) | 200 |
+| 42 | Admin opens group 1 (not a member) / Karim adds a member (not owner) | 404 / 403 |
+| 43 | Add a user who is not a linked contact / create with a blank name | 400 / 400 |
+| 44 | Create a group with Karim and Tanvir (saves `groupId`), candidates, rename / rename as Karim | 201, 200, 200 / 403 |
+| 45 | Expense SHARES 2:1:1 / EQUAL 100 between 3 | 201 (500/250/250) / 201 (33.34/33.33/33.33) |
+| 46 | Percentage ≠ 100, exact amounts ≠ total, payer not a member, future date | 400 each |
+| 47 | Tanvir deletes Karim's expense / lists expenses | 403 / 200 |
+| 48 | Settle-up of the trip (FastAPI) | 200, Karim→Rahim 2100, Tanvir→Rahim 700 |
+| 49 | Rahim records a payment between two others / Tanvir pays Karim 250 / pays himself | 403 / 201 / 400 |
+| 50 | Tanvir leaves while he owes / Karim removes Tanvir / Rahim deletes a group with open balances | 400 / 403 / 400 |
+| 51 | Settlements list, delete own payment, settle-up of the new group | 200 / 204 / 200 |
+| 52 | Dashboard (FastAPI) / `months=30` | 200 / 400 |
+| 53 | Records Excel (all, money I lent) / bad date range | 200 `.xlsx` / 400 |
+| 54 | Group Excel as Karim / as Admin (not a member) | 200 `.xlsx` / 404 |
+| 55 | Admin overview as Rahim / as Admin, users search `tanvir` | 403 / 200, 200 |
 
 ---
 
@@ -218,13 +337,16 @@ Reload `sample-data.sql` before running the collection a second time.
 |---|---|
 | **Abstraction** | `entity/Transaction` – abstract class with abstract `getDisplayValue()`, `isSettled()`, `getType()` |
 | **Inheritance** | `entity/BaseEntity` (id, createdAt, updatedAt) → all entities; `MoneyTransaction` / `ItemTransaction` extend `Transaction` (`@Inheritance(JOINED)`) |
-| **Polymorphism** | `mapper/TransactionMapper` calls `getDisplayValue()`/`isSettled()` on any `Transaction`; one mixed list in the UI (`TransactionList.jsx`); `ApiException.getStatus()` in the exception handler |
+| **Polymorphism** | `mapper/TransactionMapper` calls `getDisplayValue()`/`isSettled()` on any `Transaction`; one mixed list in the UI (`TransactionList.jsx`); `ApiException.getStatus()` in the exception handler; the Excel report and the dashboard treat money and item records through the same `Transaction` type; `GroupExpenseServiceImpl` calls `split()` on whichever `SplitStrategy` it gets |
 | **Encapsulation** | No setters for status/amounts. Status changes only via `confirm()`, `cancel()`, `markOverdue()`, `addRepayment()`, `markReturned()`; profile via `updateProfile()`, `changePassword()` |
 | **State pattern** | `enums/TransactionStatus` – each status overrides `allowedNext()`; `canMoveTo()`; `Transaction.changeStatus()` throws `InvalidStatusTransitionException` |
 | **Factory pattern** | `factory/TransactionFactory` builds `MoneyTransaction` or `ItemTransaction` from a `TransactionRequest` and picks the starting status |
-| **Interfaces** | Service interfaces (`AuthService`, `UserService`, `ContactService`, `TransactionService`, `TransactionActionService`, `NotificationService`, `ChatService`, `DueDateService`, `PushSubscriptionService`, `FileStorageService`), `TransactionRequest`, `Notifier` |
-| **Observer pattern** | Services only *publish* events (`event/TransactionCreatedEvent`, `TransactionConfirmedEvent`, `RepaymentAddedEvent`, `DueReminderEvent`, `ChatMessageSentEvent`, …). `TransactionNotificationListener` and `ChatEventListener` *observe* them (`@TransactionalEventListener` – runs only after a successful commit) and decide who is notified |
-| **Strategy pattern** | `service/notifier/Notifier` with `WebSocketNotifier` and `WebPushNotifier`; `NotificationServiceImpl` gets a `List<Notifier>` and calls each one – a new channel = one new class. (`SplitStrategy` follows in Update 3) |
+| **Interfaces** | Service interfaces (`AuthService`, `UserService`, `ContactService`, `TransactionService`, `TransactionActionService`, `NotificationService`, `ChatService`, `DueDateService`, `PushSubscriptionService`, `FileStorageService`, `GroupService`, `GroupExpenseService`, `SettleUpService`, `StatsService`, `ReportService`, `AdminService`), `TransactionRequest`, `Notifier`, `SplitStrategy` |
+| **Observer pattern** | Services only *publish* events (`event/TransactionCreatedEvent`, `TransactionConfirmedEvent`, `RepaymentAddedEvent`, `DueReminderEvent`, `ChatMessageSentEvent`, `GroupMemberAddedEvent`, `GroupExpenseAddedEvent`, `GroupSettlementAddedEvent`, …). `TransactionNotificationListener`, `ChatEventListener` and `GroupNotificationListener` *observe* them (`@TransactionalEventListener` – runs only after a successful commit) and decide who is notified |
+| **Strategy pattern** | 1) `service/notifier/Notifier` with `WebSocketNotifier` and `WebPushNotifier`; `NotificationServiceImpl` gets a `List<Notifier>` and calls each one – a new channel = one new class. 2) `service/split/SplitStrategy` with `EqualSplitStrategy`, `ExactSplitStrategy`, `PercentageSplitStrategy`, `SharesSplitStrategy`; `SplitStrategyResolver` picks one by `SplitType` – a new way to split = one new class |
+| **Template Method** | `service/split/AbstractSplitStrategy.split()` fixes the steps (check input → raw amounts → round to paisa so the total is exact); each strategy only fills in its own step |
+| **Generics / Builder** | `service/report/ExcelSheet<T>` – `.text("Name", row -> …)`, `.money(…)`, `.date(…)` … `.write(workbook, styles, "Sheet", rows)` builds one Excel sheet for any row type; used by every report sheet |
+| **Composition** | `ExpenseGroup` owns its `GroupMember`s, `GroupExpense` owns its `ExpenseShare`s (`cascade` + `orphanRemoval`); members are added/removed only through `addMember()` / `removeMember()` |
 | **DTOs only** | `dto/**` records + `mapper/**`; entities are never returned |
 
 ### Business rules
@@ -242,3 +364,21 @@ Reload `sample-data.sql` before running the collection a second time.
 * Records can be edited or deleted only while `PENDING_CONFIRMATION` or `ACTIVE`.
 * A contact with records cannot be deleted.
 * Money is always `BigDecimal`; amounts only – no payment methods.
+
+**Groups (Update 3)**
+* Only members can see a group (others get 404). Only the owner can rename it, add or remove members
+  and delete it (others get 403).
+* You can only add people who are your **linked contacts**.
+* An expense is paid by one member and split between members; the shares always add up exactly to the
+  amount (rounded to paisa). Its date cannot be in the future.
+* Balance of a member = paid − own shares + payments made − payments received. Positive = gets money
+  back, negative = owes. The sum of all balances is always 0.
+* A payment (*settlement*) can only be recorded by the person who paid or the person who received it,
+  and nobody can pay themselves.
+* Expenses and payments can be deleted by who added them or by the owner.
+* A member can leave (and the owner can remove someone) only when that person's balance is 0. The owner
+  cannot leave. A group can be deleted only when every balance is 0.
+* Settle-up suggests **few payments** (never more than *people with a balance − 1*): the person who
+  owes the most pays the person who gets back the most, and so on.
+* Group members get live + push notifications when they are added, when an expense with their share is
+  added, and when a payment to/from them is recorded.

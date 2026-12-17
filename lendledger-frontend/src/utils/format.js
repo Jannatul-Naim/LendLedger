@@ -4,7 +4,7 @@ import { API_URL } from '../api/axios';
 /** 1500 -> "৳ 1,500.00" */
 export function formatMoney(value) {
   if (value === null || value === undefined) return '-';
-  return `৳ ${Number(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `৳\u00a0${Number(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 /** "2026-12-31" -> "31 Dec 2026" (parsed as a local date, so no time-zone shift) */

@@ -1,10 +1,11 @@
-// Home = greeting, quick actions, records waiting for MY confirmation (Update 2)
-// and the 5 latest records. Real statistics and charts come with the Python service in Update 3.
+// Home = greeting, quick actions, records waiting for MY confirmation (Update 2),
+// the dashboard with statistics and charts (Update 3) and the 5 latest records.
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { getSharedTransactions, getTransactions } from '../api/transactionApi';
 import TransactionList from '../components/TransactionList';
+import DashboardSection from '../components/dashboard/DashboardSection';
 import Loading from '../components/Loading';
 import ErrorAlert from '../components/ErrorAlert';
 import { getErrorMessage } from '../utils/format';
@@ -66,30 +67,19 @@ export default function HomePage() {
         </div>
       )}
 
-      <div className="row g-3">
-        <div className="col-lg-8">
-          <div className="card shadow-sm border-0">
-            <div className="card-header bg-white d-flex justify-content-between align-items-center">
-              <span className="fw-semibold">Recently added</span>
-              <Link to="/transactions" className="small">View all</Link>
-            </div>
-            <ErrorAlert message={error} />
-            {recent === null && !error ? (
-              <Loading />
-            ) : (
-              <TransactionList transactions={recent} emptyText="No records yet - add your first one!" />
-            )}
-          </div>
+      <DashboardSection />
+
+      <div className="card shadow-sm border-0">
+        <div className="card-header bg-white d-flex justify-content-between align-items-center">
+          <span className="fw-semibold">Recently added</span>
+          <Link to="/transactions" className="small">View all</Link>
         </div>
-        <div className="col-lg-4">
-          <div className="card shadow-sm border-0 h-100">
-            <div className="card-body text-center text-muted d-flex flex-column justify-content-center">
-              <i className="bi bi-bar-chart-line fs-1 mb-2" />
-              <div className="fw-semibold">Dashboard statistics</div>
-              <div className="small">Totals and charts will appear here in a later update.</div>
-            </div>
-          </div>
-        </div>
+        <ErrorAlert message={error} />
+        {recent === null && !error ? (
+          <Loading />
+        ) : (
+          <TransactionList transactions={recent} emptyText="No records yet - add your first one!" />
+        )}
       </div>
     </>
   );

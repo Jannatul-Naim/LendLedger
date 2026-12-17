@@ -4,6 +4,7 @@ import com.lendledger.entity.Transaction;
 import com.lendledger.enums.TransactionStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -35,6 +36,11 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long>,
     @Override
     @EntityGraph(attributePaths = {"contact", "contact.linkedUser", "owner"})
     Page<Transaction> findAll(Specification<Transaction> spec, Pageable pageable);
+
+    /** Same, without paging (dashboard statistics and Excel report, Update 3). */
+    @Override
+    @EntityGraph(attributePaths = {"contact", "contact.linkedUser", "owner"})
+    List<Transaction> findAll(Specification<Transaction> spec, Sort sort);
 
     /** Load one record only if it belongs to this owner. */
     @Query("select t from Transaction t join fetch t.contact where t.id = :id and t.owner.id = :ownerId")
@@ -69,4 +75,15 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long>,
     List<Transaction> findDueOnWithoutReminder(@Param("statuses") Collection<TransactionStatus> statuses,
                                                @Param("dueDate") LocalDate dueDate,
                                                @Param("today") LocalDate today);
+
+    // ---------- Update 3: admin overview ----------
+
+    /** How many records each of these users owns. */
+    @Query("select t.owner.id as userId, count(t) as total from Transaction t "
+            + "where t.owner.id in :userIds group by t.owner.id")
+    List<UserCount> countByOwners(@Param("userIds") List<Long> userIds);
+
+    /** Number of records in each status (whole system). */
+    @Query("select t.status as status, count(t) as total from Transaction t group by t.status")
+    List<StatusCount> countByStatus();
 }

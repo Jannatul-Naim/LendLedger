@@ -21,5 +21,13 @@ public enum NotificationType {
     /** The due date has passed. */
     OVERDUE,
     /** The owner sent you a manual reminder. */
-    REMINDER
+    REMINDER,
+
+    // ---------- Update 3: groups ----------
+    /** Someone added you to an expense group. */
+    GROUP_ADDED,
+    /** A new group expense includes you. */
+    GROUP_EXPENSE,
+    /** A group member recorded a payment to or from you. */
+    GROUP_SETTLEMENT
 }

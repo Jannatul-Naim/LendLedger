@@ -1,7 +1,7 @@
 {
   "info": {
-    "name": "LendLedger - Updates 1 and 2",
-    "description": "Run the requests top to bottom (or use the Collection Runner). Login saves the JWT into {{token}} automatically; create requests save the new ids. Requires database/sample-data.sql to be loaded (reload it before each full run - the Update 2 folders change sample records 1, 3, 6 and 8).\n\nUpdate 2 uses two accounts: Rahim ({{token}}) owns the records, Karim ({{karimToken}}) is his linked contact.",
+    "name": "LendLedger - Updates 1, 2 and 3",
+    "description": "Run the requests top to bottom (or use the Collection Runner). Login saves the JWT into {{token}} automatically; create requests save the new ids. Requires database/sample-data.sql to be loaded (reload it before each full run - the Update 2 folders change sample records 1, 3, 6 and 8).\n\nUpdate 2 uses two accounts: Rahim ({{token}}) owns the records, Karim ({{karimToken}}) is his linked contact.\n\nUpdate 3 (folders 9-12): groups, split expenses, settle-up, dashboard statistics, Excel reports and admin. Settle-up and the dashboard need the Python service (lendledger-fastapi) running on port 8000. Run the whole collection on fresh sample data (database/sample-data.sql).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -62,6 +62,26 @@
     },
     {
       "key": "notificationId",
+      "value": ""
+    },
+    {
+      "key": "tanvirToken",
+      "value": ""
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "groupId",
+      "value": ""
+    },
+    {
+      "key": "groupExpenseId",
+      "value": ""
+    },
+    {
+      "key": "settlementId",
       "value": ""
     }
   ],
@@ -2203,6 +2223,1143 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "9. Update 3 - Groups and members",
+      "item": [
+        {
+          "name": "Login as Tanvir (saves tanvirToken)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"tanvir@example.com\",\n  \"password\": \"password123\"\n}"
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('tanvirToken', pm.response.json().token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login as Admin (saves adminToken)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@lendledger.com\",\n  \"password\": \"admin123\"\n}"
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('adminToken', pm.response.json().token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rahim: my groups",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/groups"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Trip: Rahim gets back 2800', () => { const g = pm.response.json().find(x => x.name === \"Cox's Bazar Trip\"); pm.expect(Number(g.myBalance)).to.eql(2800); pm.expect(g.memberCount).to.eql(3); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Karim: group 1 detail (balances)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/groups/1",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{karimToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Balances +2800 / -2100 / -700', () => { const b = pm.response.json().balances.map(x => Number(x.net)); pm.expect(b).to.eql([2800, -2100, -700]); });",
+                  "pm.test('Karim owes 2100', () => pm.expect(Number(pm.response.json().myBalance)).to.eql(-2100));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin: group 1 (not a member) -> 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/groups/1",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Karim: add member (not owner) -> 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/groups/1/members",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": 4\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{karimToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rahim: add a user who is not a linked contact (admin) -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/groups/1/members",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": 1\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rahim: create group - blank name -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/groups",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \" \"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Field error for name', () => pm.expect(pm.response.json().fieldErrors).to.have.property('name'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rahim: create group with Karim and Tanvir (saves groupId)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/groups",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Flat 4B bills\",\n  \"description\": \"Electricity, gas and internet\",\n  \"memberIds\": [\n    3,\n    5\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const g = pm.response.json(); pm.collectionVariables.set('groupId', g.id);",
+                  "pm.test('3 members, Rahim is owner', () => { pm.expect(g.members.length).to.eql(3); pm.expect(g.owner).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rahim: candidates (linked contacts not in the group)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/groups/{{groupId}}/candidates"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Members are not offered again', () => pm.expect(pm.response.json().some(u => [2, 3, 5].includes(u.userId))).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rahim: rename group",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/groups/{{groupId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Flat 4B - bills\",\n  \"description\": \"Mirpur\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Renamed', () => pm.expect(pm.response.json().name).to.eql('Flat 4B - bills'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Karim: rename (not owner) -> 403",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/groups/{{groupId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Mine\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{karimToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "10. Update 3 - Group expenses, payments, settle-up",
+      "item": [
+        {
+          "name": "Karim: add expense SHARES 2:1:1 (saves groupExpenseId)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/groups/{{groupId}}/expenses",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Electricity\",\n  \"amount\": 1000,\n  \"paidByUserId\": 3,\n  \"expenseDate\": \"{{today}}\",\n  \"splitType\": \"SHARES\",\n  \"shares\": [\n    {\n      \"userId\": 2,\n      \"value\": 2\n    },\n    {\n      \"userId\": 3,\n      \"value\": 1\n    },\n    {\n      \"userId\": 5,\n      \"value\": 1\n    }\n  ],\n  \"note\": \"November bill\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{karimToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const e = pm.response.json(); pm.collectionVariables.set('groupExpenseId', e.id);",
+                  "pm.test('500 / 250 / 250', () => pm.expect(e.shares.map(s => Number(s.amount))).to.eql([500, 250, 250]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rahim: add expense EQUAL 100 between 3 (rounding)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/groups/{{groupId}}/expenses",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Tea\",\n  \"amount\": 100,\n  \"paidByUserId\": 2,\n  \"expenseDate\": \"{{today}}\",\n  \"splitType\": \"EQUAL\",\n  \"shares\": [\n    {\n      \"userId\": 2\n    },\n    {\n      \"userId\": 3\n    },\n    {\n      \"userId\": 5\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('33.34 + 33.33 + 33.33 = 100', () => pm.expect(pm.response.json().shares.map(s => Number(s.amount))).to.eql([33.34, 33.33, 33.33]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rahim: PERCENTAGE not 100 % -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/groups/{{groupId}}/expenses",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Gas\",\n  \"amount\": 100,\n  \"paidByUserId\": 2,\n  \"expenseDate\": \"{{today}}\",\n  \"splitType\": \"PERCENTAGE\",\n  \"shares\": [\n    {\n      \"userId\": 2,\n      \"value\": 50\n    },\n    {\n      \"userId\": 3,\n      \"value\": 40\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Says 90 %', () => pm.expect(pm.response.json().message).to.include('90'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rahim: EXACT amounts do not add up -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/groups/{{groupId}}/expenses",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Gas\",\n  \"amount\": 100,\n  \"paidByUserId\": 2,\n  \"expenseDate\": \"{{today}}\",\n  \"splitType\": \"EXACT\",\n  \"shares\": [\n    {\n      \"userId\": 2,\n      \"value\": 50\n    },\n    {\n      \"userId\": 3,\n      \"value\": 40\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rahim: payer is not a member -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/groups/{{groupId}}/expenses",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Gas\",\n  \"amount\": 100,\n  \"paidByUserId\": 4,\n  \"expenseDate\": \"{{today}}\",\n  \"splitType\": \"EQUAL\",\n  \"shares\": [\n    {\n      \"userId\": 2\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rahim: expense date in the future -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/groups/{{groupId}}/expenses",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Gas\",\n  \"amount\": 100,\n  \"paidByUserId\": 2,\n  \"expenseDate\": \"2099-01-01\",\n  \"splitType\": \"EQUAL\",\n  \"shares\": [\n    {\n      \"userId\": 2\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tanvir: delete Karim's expense -> 403",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/groups/{{groupId}}/expenses/{{groupExpenseId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tanvirToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tanvir: list expenses",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/groups/{{groupId}}/expenses",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tanvirToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('2 expenses, Tanvir cannot delete them', () => { const l = pm.response.json(); pm.expect(l.length).to.eql(2); pm.expect(l.every(e => !e.canDelete)).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Karim: settle-up of the trip (Python service)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/groups/1/settle-up",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{karimToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Karim -> Rahim 2100, Tanvir -> Rahim 700', () => { const t = pm.response.json().transfers.map(x => [x.fromUserId, x.toUserId, Number(x.amount)]); pm.expect(t).to.eql([[3, 2, 2100], [5, 2, 700]]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rahim: record a payment between two other people -> 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/groups/{{groupId}}/settlements",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fromUserId\": 3,\n  \"toUserId\": 5,\n  \"amount\": 10,\n  \"settledDate\": \"{{today}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tanvir: pays Karim 250 (saves settlementId)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/groups/{{groupId}}/settlements",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fromUserId\": 5,\n  \"toUserId\": 3,\n  \"amount\": 250,\n  \"settledDate\": \"{{today}}\",\n  \"note\": \"Electricity share\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tanvirToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('settlementId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tanvir: pay himself -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/groups/{{groupId}}/settlements",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fromUserId\": 5,\n  \"toUserId\": 5,\n  \"amount\": 10,\n  \"settledDate\": \"{{today}}\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tanvirToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tanvir: leave while he still owes -> 400",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/groups/{{groupId}}/members/5",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tanvirToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Message shows the balance', () => pm.expect(pm.response.json().message).to.include('33.33'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Karim: remove Tanvir (not owner) -> 403",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/groups/{{groupId}}/members/5",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{karimToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rahim: delete group with open balances -> 400",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/groups/{{groupId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rahim: settlements list",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/groups/{{groupId}}/settlements"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('One payment, Rahim (owner) may delete it', () => { const l = pm.response.json(); pm.expect(l.length).to.eql(1); pm.expect(l[0].canDelete).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tanvir: delete his payment",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/groups/{{groupId}}/settlements/{{settlementId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tanvirToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rahim: settle-up of the new group",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/groups/{{groupId}}/settle-up"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Everyone pays Karim', () => pm.response.json().transfers.forEach(t => pm.expect(t.toUserId).to.eql(3)));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "11. Update 3 - Dashboard and Excel reports",
+      "item": [
+        {
+          "name": "Rahim: dashboard statistics (Python service)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/stats/dashboard?months=6"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('Totals', () => { const t = d.totals; pm.expect(t.iOwe).to.eql(700); pm.expect(t.net).to.eql(t.owedToMe - t.iOwe); });",
+                  "pm.test('6 months of chart data', () => pm.expect(d.monthly.length).to.eql(6));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dashboard: months out of range -> 400",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/stats/dashboard?months=30"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rahim: records Excel (all)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reports/transactions.xlsx"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Excel file', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('spreadsheetml'));",
+                  "pm.test('Download name', () => pm.expect(pm.response.headers.get('Content-Disposition')).to.include('lendledger-records-'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rahim: records Excel (money I lent, own records only)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reports/transactions.xlsx?type=MONEY&direction=LEND&includeShared=false"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Records Excel: bad date range -> 400",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reports/transactions.xlsx?from=2030-01-01&to=2020-01-01"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Karim: group Excel",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reports/groups/1.xlsx",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{karimToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Group file name', () => pm.expect(pm.response.headers.get('Content-Disposition')).to.include('group-cox-s-bazar-trip-'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin: group Excel (not a member) -> 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reports/groups/1.xlsx",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "12. Update 3 - Admin",
+      "item": [
+        {
+          "name": "Rahim: admin overview -> 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/overview"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin: overview",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/overview",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Counts', () => { const o = pm.response.json(); pm.expect(o.users).to.be.at.least(5); pm.expect(o.transactionsByStatus).to.have.property('ACTIVE'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin: users (search tanvir)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/users?q=tanvir",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Tanvir is in 2 groups', () => { const u = pm.response.json().content[0]; pm.expect(u.fullName).to.eql('Tanvir Ahmed'); pm.expect(u.groupCount).to.eql(2); });"
                 ]
               }
             }

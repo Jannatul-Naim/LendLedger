@@ -150,3 +150,9 @@ body {
 .notification-unread {
   background-color: #eef4ff;
 }
+
+/* ---------- Update 3 ---------- */
+/* lets long text shrink (and truncate) inside a flex row */
+.min-w-0 {
+  min-width: 0;
+}

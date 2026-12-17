@@ -13,6 +13,7 @@ lendledger-frontend/.env
 # ----- Python (Update 3) -----
 lendledger-fastapi/.venv/
 __pycache__/
+.pytest_cache/
 
 # ----- IDEs / OS -----
 .idea/

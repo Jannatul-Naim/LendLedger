@@ -70,4 +70,11 @@ public interface ContactRepository extends JpaRepository<Contact, Long> {
             + "(c.owner.id = :userA and c.linkedUser.id = :userB) or "
             + "(c.owner.id = :userB and c.linkedUser.id = :userA)")
     boolean areLinked(@Param("userA") Long userA, @Param("userB") Long userB);
+
+    // ---------- Update 3 ----------
+
+    /** Admin: how many contacts each of these users has. */
+    @Query("select c.owner.id as userId, count(c) as total from Contact c "
+            + "where c.owner.id in :userIds group by c.owner.id")
+    List<UserCount> countByOwners(@Param("userIds") List<Long> userIds);
 }

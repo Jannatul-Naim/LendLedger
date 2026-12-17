@@ -2,12 +2,15 @@
 // Filters are kept in the URL (?direction=LEND&status=ACTIVE&page=0 ...), so the browser's
 // Back button and shared links keep the same view.
 //
+// Update 3: "Excel" downloads the records that match the current filters (Apache POI on the server).
+//
 // Update 2: the same page also shows "Shared with me" (<TransactionsPage shared />):
 // records other people created with me as their linked contact. The tabs still mean
 // "I lent" / "I borrowed" - the backend flips the direction for me.
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { getSharedTransactions, getTransactions } from '../api/transactionApi';
+import { downloadTransactionsReport } from '../api/reportApi';
 import ContactSelect from '../components/ContactSelect';
 import ErrorAlert from '../components/ErrorAlert';
 import Loading from '../components/Loading';
@@ -35,6 +38,7 @@ export default function TransactionsPage({ shared = false }) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   // current filter values = defaults overwritten by whatever is in the URL
   const filters = { ...DEFAULTS, ...Object.fromEntries(searchParams.entries()) };
@@ -64,6 +68,21 @@ export default function TransactionsPage({ shared = false }) {
   const handleInput = (e) => updateFilters({ [e.target.name]: e.target.value });
 
   const clearFilters = () => updateFilters({ ...DEFAULTS, direction: filters.direction });
+
+  /** Excel of the records matching the filters (without the tab's direction: both sides are useful in a report). */
+  const exportExcel = async () => {
+    setExporting(true);
+    setError('');
+    try {
+      const { type, status, contactId, from, to, q } = filters;
+      // "Transactions" = my own records + shared ones; "Shared with me" = the same report
+      await downloadTransactionsReport({ type, status, contactId: shared ? '' : contactId, from, to, q });
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const activeFilterCount = ['type', 'status', 'contactId', 'from', 'to', 'q'].filter((k) => filters[k]).length;
 
@@ -131,6 +150,11 @@ export default function TransactionsPage({ shared = false }) {
         <button type="button" className="btn btn-outline-secondary" onClick={() => setShowFilters(!showFilters)}>
           <i className="bi bi-funnel me-1" />
           Filters {activeFilterCount > 0 && <span className="badge text-bg-primary">{activeFilterCount}</span>}
+        </button>
+        <button type="button" className="btn btn-outline-success" onClick={exportExcel} disabled={exporting}
+          title="Download the records that match these filters as an Excel file">
+          {exporting ? <span className="spinner-border spinner-border-sm me-1" /> : <i className="bi bi-file-earmark-excel me-1" />}
+          Excel
         </button>
       </div>
 
